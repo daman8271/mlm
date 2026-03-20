@@ -1,0 +1,966 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>The MLM Machine — Decoded</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=DM+Sans:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --card: #16161f;
+    --border: #1e1e2e;
+    --accent: #e63946;
+    --gold: #f4a261;
+    --green: #2a9d8f;
+    --muted: #3a3a50;
+    --text: #e8e8f0;
+    --dim: #7070a0;
+    --mono: 'Space Mono', monospace;
+    --sans: 'DM Sans', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* Grain overlay */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image: url("data:image/svg+xml,%3Csvg viewBox='0 0 256 256' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='noise'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='4' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23noise)' opacity='0.04'/%3E%3C/svg%3E");
+    pointer-events: none;
+    z-index: 1000;
+    opacity: 0.4;
+  }
+
+  header {
+    padding: 60px 40px 40px;
+    border-bottom: 1px solid var(--border);
+    position: relative;
+    overflow: hidden;
+  }
+
+  header::after {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -80px;
+    width: 400px;
+    height: 400px;
+    background: radial-gradient(circle, rgba(230,57,70,0.08) 0%, transparent 70%);
+    pointer-events: none;
+  }
+
+  .stamp {
+    display: inline-block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--accent);
+    border: 1px solid var(--accent);
+    padding: 4px 12px;
+    margin-bottom: 20px;
+    opacity: 0.8;
+  }
+
+  h1 {
+    font-family: var(--mono);
+    font-size: clamp(22px, 4vw, 38px);
+    font-weight: 700;
+    line-height: 1.2;
+    color: var(--text);
+  }
+
+  h1 span { color: var(--accent); }
+
+  .subtitle {
+    margin-top: 12px;
+    color: var(--dim);
+    font-size: 14px;
+    font-family: var(--mono);
+    letter-spacing: 1px;
+  }
+
+  .main {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 40px 24px 80px;
+  }
+
+  /* Nav tabs */
+  .tabs {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 40px;
+    border-bottom: 1px solid var(--border);
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+
+  .tab {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    padding: 12px 20px;
+    background: none;
+    border: none;
+    color: var(--dim);
+    cursor: pointer;
+    white-space: nowrap;
+    border-bottom: 2px solid transparent;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .tab:hover { color: var(--text); }
+  .tab.active {
+    color: var(--accent);
+    border-bottom-color: var(--accent);
+  }
+
+  .panel { display: none; animation: fadeUp 0.3s ease; }
+  .panel.active { display: block; }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  /* Cards */
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 28px;
+    margin-bottom: 20px;
+    position: relative;
+  }
+
+  .card-label {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 4px;
+    text-transform: uppercase;
+    color: var(--dim);
+    margin-bottom: 14px;
+  }
+
+  .card h3 {
+    font-size: 18px;
+    font-weight: 600;
+    margin-bottom: 12px;
+  }
+
+  .card p {
+    color: #a0a0c0;
+    line-height: 1.7;
+    font-size: 14px;
+  }
+
+  .red { border-left: 3px solid var(--accent); }
+  .gold { border-left: 3px solid var(--gold); }
+  .green-b { border-left: 3px solid var(--green); }
+
+  /* Pyramid */
+  .pyramid-wrap {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 0;
+    margin: 32px 0;
+  }
+
+  .tier {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 24px;
+    border-radius: 6px;
+    cursor: pointer;
+    transition: all 0.25s;
+    position: relative;
+    border: 1px solid transparent;
+  }
+
+  .tier:hover { filter: brightness(1.15); }
+  .tier.selected { border-color: rgba(255,255,255,0.3); }
+
+  .tier-1 { background: #e63946; width: 260px; }
+  .tier-2 { background: #c1121f; width: 360px; }
+  .tier-3 { background: #6a040f; width: 480px; }
+  .tier-4 { background: #370617; width: 600px; border: 1px solid #5a0820; }
+  .tier-5 { background: #1a0a0f; width: 720px; border: 1px solid var(--border); }
+
+  .tier-name {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 1px;
+    color: rgba(255,255,255,0.9);
+  }
+
+  .tier-count {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: rgba(255,255,255,0.6);
+  }
+
+  .tier-income {
+    font-family: var(--mono);
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--gold);
+  }
+
+  .tier-detail {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px 24px;
+    margin-top: 16px;
+    display: none;
+  }
+
+  .tier-detail.show { display: block; }
+
+  .tier-detail h4 {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--gold);
+    margin-bottom: 12px;
+  }
+
+  .tier-detail ul {
+    list-style: none;
+    padding: 0;
+  }
+
+  .tier-detail ul li {
+    font-size: 13px;
+    color: #a0a0c0;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: flex-start;
+    gap: 10px;
+    line-height: 1.5;
+  }
+
+  .tier-detail ul li::before {
+    content: '→';
+    color: var(--accent);
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+
+  /* Money flow */
+  .flow-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  @media (max-width: 600px) {
+    .flow-grid { grid-template-columns: 1fr; }
+    .tier { min-width: 100%; width: 100% !important; }
+  }
+
+  .flow-card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .flow-card .amount {
+    font-family: var(--mono);
+    font-size: 26px;
+    font-weight: 700;
+    color: var(--gold);
+    margin-bottom: 6px;
+  }
+
+  .flow-card .label {
+    font-size: 12px;
+    color: var(--dim);
+    margin-bottom: 12px;
+    font-family: var(--mono);
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .flow-card .desc {
+    font-size: 13px;
+    color: #a0a0c0;
+    line-height: 1.6;
+  }
+
+  .vs-bar {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 20px;
+    margin: 20px 0;
+  }
+
+  .vs-bar h4 {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  .bar-row {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+  }
+
+  .bar-label {
+    font-size: 12px;
+    color: var(--dim);
+    width: 100px;
+    flex-shrink: 0;
+    font-family: var(--mono);
+  }
+
+  .bar-track {
+    flex: 1;
+    height: 8px;
+    background: var(--muted);
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .bar-fill {
+    height: 100%;
+    border-radius: 4px;
+    transition: width 1s ease;
+  }
+
+  .bar-val {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text);
+    width: 50px;
+    text-align: right;
+    flex-shrink: 0;
+  }
+
+  /* Tactics */
+  .tactic {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    margin-bottom: 14px;
+    overflow: hidden;
+  }
+
+  .tactic-header {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    padding: 18px 22px;
+    cursor: pointer;
+    transition: background 0.2s;
+  }
+
+  .tactic-header:hover { background: rgba(255,255,255,0.02); }
+
+  .tactic-num {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--accent);
+    width: 24px;
+    flex-shrink: 0;
+  }
+
+  .tactic-title {
+    font-size: 14px;
+    font-weight: 600;
+    flex: 1;
+  }
+
+  .tactic-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    text-transform: uppercase;
+  }
+
+  .tag-cialdini { background: rgba(244,162,97,0.15); color: var(--gold); }
+  .tag-pressure { background: rgba(230,57,70,0.15); color: var(--accent); }
+  .tag-psych { background: rgba(42,157,143,0.15); color: var(--green); }
+
+  .tactic-body {
+    padding: 0 22px;
+    max-height: 0;
+    overflow: hidden;
+    transition: max-height 0.35s ease, padding 0.2s;
+  }
+
+  .tactic-body.open {
+    max-height: 300px;
+    padding: 0 22px 18px;
+  }
+
+  .tactic-body p {
+    font-size: 13px;
+    color: #a0a0c0;
+    line-height: 1.7;
+    margin-bottom: 10px;
+  }
+
+  .quote-block {
+    background: var(--surface);
+    border-left: 3px solid var(--gold);
+    padding: 12px 16px;
+    border-radius: 0 4px 4px 0;
+    margin: 10px 0;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--gold);
+    line-height: 1.6;
+  }
+
+  .counter-block {
+    background: rgba(42,157,143,0.08);
+    border: 1px solid rgba(42,157,143,0.2);
+    padding: 12px 16px;
+    border-radius: 4px;
+    margin: 10px 0;
+    font-size: 12px;
+    color: #5fcfbf;
+    line-height: 1.6;
+  }
+
+  /* Decision section */
+  .decision-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+    margin-bottom: 24px;
+  }
+
+  @media (max-width: 600px) {
+    .decision-grid { grid-template-columns: 1fr; }
+  }
+
+  .do-card {
+    background: rgba(42,157,143,0.06);
+    border: 1px solid rgba(42,157,143,0.2);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .dont-card {
+    background: rgba(230,57,70,0.06);
+    border: 1px solid rgba(230,57,70,0.2);
+    border-radius: 8px;
+    padding: 20px;
+  }
+
+  .do-card h4 { color: var(--green); font-family: var(--mono); font-size: 12px; letter-spacing: 3px; margin-bottom: 14px; }
+  .dont-card h4 { color: var(--accent); font-family: var(--mono); font-size: 12px; letter-spacing: 3px; margin-bottom: 14px; }
+
+  .action-list { list-style: none; }
+  .action-list li {
+    font-size: 13px;
+    color: #a0a0c0;
+    padding: 7px 0;
+    border-bottom: 1px solid rgba(255,255,255,0.04);
+    display: flex;
+    gap: 10px;
+    line-height: 1.5;
+  }
+
+  .do-card .action-list li::before { content: '✓'; color: var(--green); flex-shrink: 0; }
+  .dont-card .action-list li::before { content: '✗'; color: var(--accent); flex-shrink: 0; }
+
+  .verdict-box {
+    background: linear-gradient(135deg, rgba(230,57,70,0.08), rgba(244,162,97,0.06));
+    border: 1px solid rgba(230,57,70,0.3);
+    border-radius: 10px;
+    padding: 28px;
+    text-align: center;
+  }
+
+  .verdict-box .verdict-title {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 4px;
+    color: var(--dim);
+    margin-bottom: 16px;
+    text-transform: uppercase;
+  }
+
+  .verdict-box p {
+    font-size: 15px;
+    color: var(--text);
+    line-height: 1.7;
+    max-width: 600px;
+    margin: 0 auto;
+  }
+
+  .verdict-box strong { color: var(--gold); }
+
+  /* Accordion arrow */
+  .arrow {
+    color: var(--dim);
+    transition: transform 0.25s;
+    font-size: 12px;
+  }
+
+  .tactic-header.open .arrow { transform: rotate(180deg); }
+
+  /* Scroll arrow at top */
+  .scroll-hint {
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--dim);
+    padding: 8px 0 0;
+    text-transform: uppercase;
+  }
+
+  /* Section title */
+  .section-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 4px;
+    color: var(--dim);
+    text-transform: uppercase;
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .highlight-text {
+    font-size: 16px;
+    line-height: 1.7;
+    color: #c0c0d8;
+    margin-bottom: 24px;
+  }
+
+  .highlight-text strong {
+    color: var(--text);
+    font-weight: 600;
+  }
+
+  .tag-inline {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: rgba(230,57,70,0.15);
+    color: var(--accent);
+    padding: 2px 7px;
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+
+  .cialdini-ref {
+    font-family: var(--mono);
+    font-size: 10px;
+    background: rgba(244,162,97,0.12);
+    color: var(--gold);
+    padding: 2px 7px;
+    border-radius: 3px;
+    vertical-align: middle;
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="stamp">CLASSIFIED — FOR YOUR EYES ONLY</div>
+  <h1>THE MLM <span>MACHINE</span><br>DECODED</h1>
+  <div class="subtitle">// What they're actually doing behind the curtain — FLP edition</div>
+</header>
+
+<div class="main">
+  <div class="tabs">
+    <button class="tab active" onclick="switchTab('pyramid')">01 — The Pyramid</button>
+    <button class="tab" onclick="switchTab('money')">02 — Money Flow</button>
+    <button class="tab" onclick="switchTab('tactics')">03 — Manipulation Tactics</button>
+    <button class="tab" onclick="switchTab('decision')">04 — Your Move</button>
+  </div>
+
+  <!-- TAB 1: PYRAMID -->
+  <div class="panel active" id="tab-pyramid">
+    <div class="section-title">The Hierarchy — Click any tier to see what they actually think</div>
+
+    <div class="highlight-text">
+      This is not a sales business. It's a <strong>recruitment business dressed as a sales business.</strong>
+      Every tier below feeds money upward. Click each level to see their real priorities.
+    </div>
+
+    <div class="pyramid-wrap">
+      <div class="tier tier-1" onclick="toggleTier(1)">
+        <span class="tier-name">GLOBAL DIAMOND / GLT</span>
+        <span class="tier-count">~2 in India</span>
+        <span class="tier-income">₹10 Cr+ / career</span>
+      </div>
+      <div class="tier tier-2" onclick="toggleTier(2)">
+        <span class="tier-name">DIAMOND MANAGER</span>
+        <span class="tier-count">handful in India</span>
+        <span class="tier-income">₹10–50L/yr</span>
+      </div>
+      <div class="tier tier-3" onclick="toggleTier(3)">
+        <span class="tier-name">SAPPHIRE / MANAGER</span>
+        <span class="tier-count">thousands</span>
+        <span class="tier-income">₹50K–5L/yr</span>
+      </div>
+      <div class="tier tier-4" onclick="toggleTier(4)">
+        <span class="tier-name">SUPERVISOR LEVEL</span>
+        <span class="tier-count">tens of thousands</span>
+        <span class="tier-income">₹0–30K/yr</span>
+      </div>
+      <div class="tier tier-5" onclick="toggleTier(5)">
+        <span class="tier-name">YOU — ASSISTANT SUPERVISOR (2CC TARGET)</span>
+        <span class="tier-count">hundreds of thousands</span>
+        <span class="tier-income">Most lose money</span>
+      </div>
+    </div>
+
+    <div class="tier-detail" id="detail-1">
+      <h4>ROHIT ARORA / KRISHNA ARORA — What they're actually thinking:</h4>
+      <ul>
+        <li>Every person in my downline who does a 2CC combo = money flows up to me through 5–7 levels of commission cuts. I don't need to recruit myself anymore. My network recruits FOR me.</li>
+        <li>The "leads" I'm giving you? Those are people from previous meetings who showed interest. I'm feeding you pre-warmed targets so YOUR activity keeps MY network alive and generating me passive royalties.</li>
+        <li>I give 1-hour motivational sessions to 1,500 people at once. If even 5% convert to 2CC = 75 people × ₹30,000 = ₹22.5L entering the system. I get a cut from every single one of those.</li>
+        <li>My real product is NOT aloe vera. My real product is the dream of financial freedom. People buy the dream. The cream is just the legal wrapper that makes it not a pyramid scheme by definition.</li>
+        <li>The Achievers Club course I'm giving "free"? It cost me nothing extra. I already built it. Giving it as a bonus creates perceived value and increases conversion rate massively.</li>
+        <li>I came from poverty — that story is probably true. But it's also been A/B tested in hundreds of meetings to maximise emotional resonance and conversion. Every word is deliberate.</li>
+      </ul>
+    </div>
+
+    <div class="tier-detail" id="detail-2">
+      <h4>DIAMOND MANAGERS — What they're thinking:</h4>
+      <ul>
+        <li>My job is to recruit Supervisors and keep them active. A Supervisor who stops recruiting is dead weight — I need them motivated and pushing downward.</li>
+        <li>I run "level up" meetings like this one. I don't get paid to speak — I get paid when the people listening convert. This is a performance, not a seminar.</li>
+        <li>I measure success in CC turnover, not in how many people are actually profitable below me. Those are different metrics.</li>
+      </ul>
+    </div>
+
+    <div class="tier-detail" id="detail-3">
+      <h4>MANAGERS / SAPPHIRE — What they're thinking:</h4>
+      <ul>
+        <li>I need to maintain monthly minimums to keep my rank. That means if my downline goes quiet, I sometimes buy product myself to not drop a level.</li>
+        <li>My income is genuinely decent now but it required 2–3 years of heavy recruitment. I'm emotionally invested. I can't afford to think this was a bad decision.</li>
+        <li>I share my success story because it's true — but I don't share how many people I recruited who made nothing. That number is 10x my success stories.</li>
+      </ul>
+    </div>
+
+    <div class="tier-detail" id="detail-4">
+      <h4>SUPERVISOR LEVEL — The uncomfortable truth:</h4>
+      <ul>
+        <li>Most people at this level are not profitable. They've spent on products and recruited a few people but income hasn't covered costs yet.</li>
+        <li>They keep going because of the sunk cost, the community, and the meetings that constantly refuel motivation and optimism.</li>
+        <li>Some DO make ₹10–30K/month here. But it required personal network capital — friends, family, college contacts — which is a one-time resource that depletes.</li>
+      </ul>
+    </div>
+
+    <div class="tier-detail" id="detail-5">
+      <h4>YOU — Right now — What's actually happening to you:</h4>
+      <ul>
+        <li>You paid ₹7,000 as "minimum billing." This was intentionally designed as a low barrier to get you financially committed before the real ask (₹30,000) is made.</li>
+        <li>The March 20th deadline is a conversion tactic, not a real cutoff. Combo offers recycle every month with new deadlines.</li>
+        <li>You have been through a 3-day drip sequence (Day 1 → Day 2 → Level Up) specifically engineered to build commitment incrementally before the close.</li>
+        <li>If you pay the combo offer, you become a tiny income source for everyone above you. Whether you succeed is largely irrelevant to their bottom line — they already got paid when you did your 2CC.</li>
+      </ul>
+    </div>
+  </div>
+
+  <!-- TAB 2: MONEY FLOW -->
+  <div class="panel" id="tab-money">
+    <div class="section-title">Where the ₹30,000 combo actually goes</div>
+
+    <div class="highlight-text">
+      When you pay ₹30,000 for the combo offer, that money doesn't just go to FLP.
+      It gets <strong>sliced upward through every level above you.</strong>
+    </div>
+
+    <div class="flow-grid">
+      <div class="flow-card">
+        <div class="amount">~₹7,000</div>
+        <div class="label">Your upline (direct recruiter)</div>
+        <div class="desc">The person who invited you to Day 1 gets roughly ₹7,000 from your 2CC completion. This is their commission for bringing you in.</div>
+      </div>
+      <div class="flow-card">
+        <div class="amount">~₹2,000–4,000</div>
+        <div class="label">Levels 2–4 above you</div>
+        <div class="desc">Each level up takes a smaller cut. Rohit's downline means he passively earns from thousands of transactions like yours without being involved.</div>
+      </div>
+      <div class="flow-card">
+        <div class="amount">~₹12,000–15,000</div>
+        <div class="label">FLP company margin</div>
+        <div class="desc">The products you buy are massively marked up. FLP's operational cost on the products is a fraction of ₹30,000. The rest is margin.</div>
+      </div>
+      <div class="flow-card">
+        <div class="amount">~₹4,000–8,000</div>
+        <div class="label">Actual product value</div>
+        <div class="desc">The aloe vera gel, face wash, etc. have real material cost — but nowhere near ₹30,000 worth of retail value on the open market.</div>
+      </div>
+    </div>
+
+    <div class="vs-bar">
+      <h4>Income reality check — % of FLP distributors at each income level (global pattern)</h4>
+
+      <div class="bar-row">
+        <span class="bar-label">Lose money</span>
+        <div class="bar-track"><div class="bar-fill" style="width: 73%; background: var(--accent);"></div></div>
+        <span class="bar-val">~73%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Break even</span>
+        <div class="bar-track"><div class="bar-fill" style="width: 18%; background: var(--muted);"></div></div>
+        <span class="bar-val">~18%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">₹5K–20K/mo</span>
+        <div class="bar-track"><div class="bar-fill" style="width: 7%; background: var(--gold);"></div></div>
+        <span class="bar-val">~7%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">₹20K+ /mo</span>
+        <div class="bar-track"><div class="bar-fill" style="width: 1.5%; background: #50fa7b;"></div></div>
+        <span class="bar-val">~1.5%</span>
+      </div>
+      <div class="bar-row">
+        <span class="bar-label">Rohit level</span>
+        <div class="bar-track"><div class="bar-fill" style="width: 0.2%; background: #f8f8f8;"></div></div>
+        <span class="bar-val">0.01%</span>
+      </div>
+    </div>
+
+    <div class="card gold">
+      <div class="card-label">The core economic truth</div>
+      <h3>Why the numbers work for them — not for you</h3>
+      <p>
+        Rohit getting into FLP 9 years ago ≠ you getting in now. 
+        In 2016, his city had few FLP distributors. Every person he approached was a fresh contact. 
+        <br><br>
+        In 2026, every college WhatsApp group in India has had at least one person pitch FLP. 
+        The "leads" they offer you? Those same leads have probably been called by 3 other distributors already. 
+        <br><br>
+        The market is not the same. The timing is not the same. The potential is not the same. They are selling you a 2016 opportunity in 2026.
+      </p>
+    </div>
+  </div>
+
+  <!-- TAB 3: TACTICS -->
+  <div class="panel" id="tab-tactics">
+    <div class="section-title">Manipulation playbook — pulled directly from your meeting transcript</div>
+
+    <div class="highlight-text">
+      You're reading <em>Influence</em> by Cialdini right now. 
+      <strong>Every single principle in that book was used against you in this meeting.</strong> Let's map it.
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">01</span>
+        <span class="tactic-title">The Poverty Origin Story</span>
+        <span class="tactic-tag tag-cialdini">Liking + Identification</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"I belonged to a very low middle class family… we used to live in rented houses… there was so much problem with money"</div>
+        <p>Rohit's story was delivered before the pitch. Why? Because you need to <strong>like and identify with the person</strong> before you'll consider their offer. If he started with "buy this ₹30,000 combo," you'd close the tab. Instead you spent 20 minutes connecting with his struggle — your struggle. Cialdini calls this <strong>Liking.</strong></p>
+        <div class="counter-block">Counter: His backstory is probably real. That doesn't mean his solution is right for you. Separate the person from the pitch.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">02</span>
+        <span class="tactic-title">Cameras On — Public Micro-Commitment</span>
+        <span class="tactic-tag tag-cialdini">Commitment + Consistency</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"I want everyone. Turn on the camera quickly. I am seeing that many people have their cameras on."</div>
+        <p>Turning on your camera in front of 1,500 people is a <strong>public commitment.</strong> Once you're visibly present — nodding, reacting — you're socially committed to the group. Backing out after that feels like betrayal. This is Cialdini's <strong>Commitment & Consistency</strong> principle at work. The "hand raise" trick (who agrees with me?) does the same thing.</p>
+        <div class="counter-block">Counter: Turning on a camera costs you nothing and commits you to nothing legally. But psychologically you've now "chosen" to be part of this. Notice it.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">03</span>
+        <span class="tactic-title">The March 20th Deadline</span>
+        <span class="tactic-tag tag-pressure">Artificial Scarcity</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"You have only 3 days... Complete 2CC before 20th March... This opportunity won't come again"</div>
+        <p>There is no real March 20th cutoff. The combo offer will exist in April with an April 20th deadline. The deadline is there for one reason: <strong>to prevent you from researching.</strong> Research kills conversion. Every hour you have to think = more chance you Google "FLP income disclosure" or "FLP India MLM review." Urgency is the enemy of critical thinking.</p>
+        <div class="counter-block">Counter: Give yourself exactly one week. If the offer disappears in one week and isn't renewed, walk away. It will be renewed.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">04</span>
+        <span class="tactic-title">The ₹7,000 Sunk Cost Hook</span>
+        <span class="tactic-tag tag-psych">Sunk Cost Fallacy</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"Minimum billing process of both of you is completed? How much amount you have added in the wallet? Sir, I have just paid 7000."</div>
+        <p>The "minimum billing" wasn't random. It was a calculated entry point — low enough that most people can afford it, high enough to create emotional investment. Now that you've paid ₹7,000, the next ₹23,000 feels like "completing" something rather than a fresh decision. This is the <strong>sunk cost fallacy.</strong> Past money spent should have ZERO influence on future decisions. But it does — and they know it.</p>
+        <div class="counter-block">Counter: The ₹7,000 is gone whether you pay the next ₹23,000 or not. The only question is: is paying ₹23,000 more a good idea RIGHT NOW? Treat it as a fresh decision.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">05</span>
+        <span class="tactic-title">Social Proof — 1500 People Can't Be Wrong</span>
+        <span class="tactic-tag tag-cialdini">Social Proof</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"More than 1500 people from all over India are in this meeting. 75 countries are here today."</div>
+        <p>This is Cialdini's <strong>Social Proof</strong> — one of his six principles. If 1,500 people showed up, it must be credible, right? What they don't say: most of those 1,500 are in the same position as you — recruited by someone who was promised leads, sitting in a Zoom call, not yet making money. The crowd is not evidence of success. It's evidence of a very effective recruitment funnel.</p>
+        <div class="counter-block">Counter: Count the success stories against the crowd size. They mentioned maybe 4–5 "achievers." Out of 1,500. That's 0.3%.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">06</span>
+        <span class="tactic-title">The "50 Free Leads" Closer</span>
+        <span class="tactic-tag tag-pressure">False Reciprocity</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"I will give you 50 leads… contact numbers of people who want to join… I gave her leads from my side and she made money."</div>
+        <p>This is the <strong>hardest close in the entire meeting.</strong> By offering you something valuable FOR FREE, he triggers reciprocity — you feel obligated to commit. Also, think about what these leads actually are: people who attended a session like this one and didn't convert. They've already been pitched. You'd be calling strangers who said no to someone else's pitch. But emotionally, it feels like he's handing you a shortcut — and that's enough to push people over the edge.</p>
+        <div class="counter-block">Counter: Ask to see the leads before paying. Ask what their conversion rate is. Ask how many of those 50 people are being shared with multiple new recruits simultaneously.</div>
+      </div>
+    </div>
+
+    <div class="tactic">
+      <div class="tactic-header" onclick="toggleTactic(this)">
+        <span class="tactic-num">07</span>
+        <span class="tactic-title">Isolating You From Family Objections</span>
+        <span class="tactic-tag tag-psych">Pre-emptive Objection Handling</span>
+        <span class="arrow">▼</span>
+      </div>
+      <div class="tactic-body">
+        <div class="quote-block">"Your parents will not understand these things in this technology era. So will you leave the opportunity to earn money?"</div>
+        <p>This one is dangerous. They are pre-emptively telling you to ignore your family's concerns by framing family objection as ignorance. This is a classic MLM tactic — <strong>separate recruits from external scepticism.</strong> Your family's scepticism is not ignorance. It is pattern recognition from people who love you. When a pitch tells you to ignore the people closest to you, that is the biggest red flag in the room.</p>
+        <div class="counter-block">Counter: If a business opportunity can't survive scrutiny from your family, it can't survive scrutiny from your customers either.</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: DECISION -->
+  <div class="panel" id="tab-decision">
+    <div class="section-title">Your actual options — no fluff</div>
+
+    <div class="highlight-text">
+      You're not choosing between "do FLP" or "do nothing."
+      You're choosing between <strong>different uses of ₹30,000 and the next 6 months of your time.</strong>
+    </div>
+
+    <div class="decision-grid">
+      <div class="do-card">
+        <h4>DO THIS NOW</h4>
+        <ul class="action-list">
+          <li>Ask your upline for their personal income proof — bank statement or FLP payout screenshot for last 3 months</li>
+          <li>Search "FLP India income disclosure" and "Forever Living Products MLM review India 2024"</li>
+          <li>Wait minimum 7 days before any financial decision — the deadline is fake</li>
+          <li>Ask: how many people in your direct upline's downline are net-positive after costs?</li>
+          <li>Compare: what could ₹30,000 + 6 months build if invested in a real skill — freelancing, coding, content, etc.?</li>
+        </ul>
+      </div>
+      <div class="dont-card">
+        <h4>DON'T DO THIS</h4>
+        <ul class="action-list">
+          <li>Don't pay the combo offer under urgency pressure — decide with a cold head</li>
+          <li>Don't let the ₹7,000 already spent drive the next decision</li>
+          <li>Don't mistake Rohit's story for your probable outcome — he is the 0.01%</li>
+          <li>Don't ignore family objections — frame them as free due diligence</li>
+          <li>Don't recruit friends/family until YOU are profitable — if it works, it'll work then too</li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="card gold">
+      <div class="card-label">The honest alternative framing</div>
+      <h3>What ₹30,000 + 6 months actually buys you elsewhere</h3>
+      <p>
+        You want online income to support your family. That goal is 100% valid and achievable. But here are the alternative routes with the same capital:
+        <br><br>
+        <strong>Freelancing path:</strong> ₹0 upfront. Learn Webflow/WordPress or copywriting or video editing in 6–8 weeks. First client = ₹5,000–15,000. Scales on skill, not on recruiting.
+        <br><br>
+        <strong>Mehtab Aquarium (your actual project):</strong> You're already building this. That's a real asset — a digital presence for a 25-year-old business. That compounds.
+        <br><br>
+        <strong>Agency path (Grownetix):</strong> The model you already explored. AI automation + website services for Indian SMBs. ₹30,000 in targeted learning buys you legitimate, in-demand skills.
+        <br><br>
+        In all these, <strong>your income doesn't depend on recruiting other people into the same model.</strong> That's the fundamental difference.
+      </p>
+    </div>
+
+    <div class="verdict-box">
+      <div class="verdict-title">Bottom line verdict</div>
+      <p>
+        FLP is not a scam. But it's also not an investment that grows with you. 
+        It's a system that <strong>needs you to recruit to survive</strong> — and you'd be entering at the bottom of a saturated market in 2026.
+        <br><br>
+        The people at the top got rich by being early and by being exceptional at salesmanship in a less-crowded landscape.
+        <br><br>
+        <strong>You have sharper instincts than most people walking into that Zoom call.</strong>
+        Use those instincts to build something that compounds on skill — not on how many people you can convince to spend ₹30,000.
+      </p>
+    </div>
+  </div>
+
+</div>
+
+<script>
+  function switchTab(name) {
+    document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.panel').forEach(p => p.classList.remove('active'));
+    document.getElementById('tab-' + name).classList.add('active');
+    event.target.classList.add('active');
+  }
+
+  function toggleTier(n) {
+    const detail = document.getElementById('detail-' + n);
+    const isOpen = detail.classList.contains('show');
+    document.querySelectorAll('.tier-detail').forEach(d => d.classList.remove('show'));
+    if (!isOpen) detail.classList.add('show');
+  }
+
+  function toggleTactic(header) {
+    const body = header.nextElementSibling;
+    const isOpen = body.classList.contains('open');
+    document.querySelectorAll('.tactic-body').forEach(b => b.classList.remove('open'));
+    document.querySelectorAll('.tactic-header').forEach(h => h.classList.remove('open'));
+    if (!isOpen) {
+      body.classList.add('open');
+      header.classList.add('open');
+    }
+  }
+</script>
+
+</body>
+</html>
